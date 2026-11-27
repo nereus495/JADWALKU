@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Jadwal Kegiatan - Jadwal & Keuangan{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Jadwal & Agenda Kegiatan</h1>
+    <div class="page-subtitle">Kalender bulanan interaktif dan daftar agenda harian tersusun rapi</div>
+  </div>
+  <div>
+    <button class="btn btn-primary" onclick="openAddEventModal()">
+      <span>+</span> Tambah Kegiatan
+    </button>
+  </div>
+</div>
+
+<div class="grid-jadwal-main">
+  <!-- Sisi Kiri: Kalender FullCalendar -->
+  <div class="card" style="padding: 1.25rem;">
+    <div id="calendar-container"></div>
+    <div style="display: flex; gap: 1rem; align-items: center; margin-top: 1rem; font-size: 0.82rem; color: var(--text-muted); border-top: 1px solid var(--card-border); padding-top: 0.75rem;">
+      <div style="display: flex; align-items: center; gap: 0.4rem;">
+        <span style="width: 12px; height: 12px; border-radius: 3px; background-color: #2563eb; display: inline-block;"></span>
+        <span>Kegiatan Terjadwal</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.4rem;">
+        <span style="width: 12px; height: 12px; border-radius: 3px; background-color: #10b981; display: inline-block;"></span>
+        <span>Kegiatan Selesai</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.4rem;">
+        <span>🔁 Pengulangan Aktif</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sisi Kanan: Agenda Harian Terpilih -->
+  <div class="card">
+    <div class="card-header" style="flex-direction: column; align-items: stretch; gap: 0.75rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2 class="card-title">
+          <span>📋</span> Agenda Harian
+        </h2>
+        <button class="btn btn-outline btn-sm" onclick="openAddEventModal()">+ Tambah</button>
+      </div>
+
+      <!-- Pemilih Tanggal Agenda -->
+      <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <label for="agenda-date-picker" style="font-size: 0.85rem; font-weight: 600; white-space: nowrap;">Tanggal:</label>
+        <input type="date" id="agenda-date-picker" class="form-control" style="padding: 0.35rem 0.6rem;">
+      </div>
+
+      <div id="agenda-title-text" style="font-size: 0.92rem; font-weight: 700; color: var(--primary);">
+        Hari Ini
+      </div>
+    </div>
+
+    <!-- Container Daftar Agenda -->
+    <div id="agenda-container">
+      <div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Memuat agenda...</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/jadwal.js') }}"></script>
+{% endblock %}

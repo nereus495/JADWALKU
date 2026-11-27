@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}Beranda - Jadwal & Keuangan{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Selamat Datang 👋</h1>
+    <div class="page-subtitle">{{ today | format_tanggal_id }} (WIB)</div>
+  </div>
+  <div style="display: flex; gap: 0.5rem;">
+    <button class="btn btn-primary" onclick="openGlobalAddEventModal()">
+      <span>+</span> Tambah Kegiatan
+    </button>
+    <button class="btn" style="background-color: #059669; color: #fff;" onclick="openGlobalAddExpenseModal()">
+      <span>+</span> Catat Pengeluaran
+    </button>
+  </div>
+</div>
+
+<!-- Kartu Ringkasan Statistik Utama -->
+<div class="grid-3" style="margin-bottom: 1.5rem;">
+  <!-- Pengeluaran Hari Ini -->
+  <div class="stat-card">
+    <div class="stat-icon blue">💳</div>
+    <div class="stat-info">
+      <div class="stat-label">Pengeluaran Hari Ini</div>
+      <div class="stat-value" id="stat-expense-today">Memuat...</div>
+    </div>
+  </div>
+
+  <!-- Pengeluaran Bulan Ini -->
+  <div class="stat-card">
+    <div class="stat-icon amber">📈</div>
+    <div class="stat-info">
+      <div class="stat-label">Pengeluaran Bulan Ini</div>
+      <div class="stat-value" id="stat-expense-month">Memuat...</div>
+    </div>
+  </div>
+
+  <!-- Sisa Anggaran Bulanan -->
+  <div class="stat-card">
+    <div class="stat-icon green">🎯</div>
+    <div class="stat-info">
+      <div class="stat-label">Sisa Anggaran Bulanan</div>
+      <div class="stat-value" id="stat-remaining-budget">Memuat...</div>
+      <div class="progress-container" style="margin-top: 0.4rem;">
+        <div class="progress-bar normal" id="budget-progress-bar" style="width: 0%;"></div>
+      </div>
+      <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.2rem;" id="budget-progress-text">
+        Menghitung anggaran...
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bagian Konten Dashboard (Grid Utama) -->
+<div class="grid-dashboard-main">
+  <!-- Kolom Kiri: Kegiatan Hari Ini & Mendatang -->
+  <div>
+    <!-- Kegiatan Hari Ini -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">
+          <span>⏰</span> Kegiatan Hari Ini
+        </h2>
+        <a href="/jadwal" class="btn btn-outline btn-sm">Buka Kalender →</a>
+      </div>
+      <div id="dashboard-today-events" class="agenda-list">
+        <div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Memuat kegiatan hari ini...</div>
+      </div>
+    </div>
+
+    <!-- 3 Kegiatan Terdekat Berikutnya -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">
+          <span>📅</span> 3 Kegiatan Terdekat Mendatang
+        </h2>
+        <span class="badge badge-primary">Mendatang</span>
+      </div>
+      <div id="dashboard-upcoming-events" class="agenda-list">
+        <div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Memuat agenda mendatang...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kolom Kanan: Akses Cepat & Ringkasan Fitur -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">
+          <span>⚡</span> Pintasan Cepat
+        </h2>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <a href="/jadwal" class="agenda-item" style="text-decoration: none;">
+          <div class="agenda-left">
+            <span style="font-size: 1.3rem;">📆</span>
+            <div>
+              <div class="agenda-title">Lihat Kalender Bulanan</div>
+              <div class="agenda-desc">Cek jadwal lengkap dengan FullCalendar</div>
+            </div>
+          </div>
+          <span>→</span>
+        </a>
+
+        <a href="/keuangan" class="agenda-item" style="text-decoration: none;">
+          <div class="agenda-left">
+            <span style="font-size: 1.3rem;">📊</span>
+            <div>
+              <div class="agenda-title">Grafik & Catatan Pengeluaran</div>
+              <div class="agenda-desc">Analisis diagram pie & tren harian</div>
+            </div>
+          </div>
+          <span>→</span>
+        </a>
+
+        <a href="/pengaturan" class="agenda-item" style="text-decoration: none;">
+          <div class="agenda-left">
+            <span style="font-size: 1.3rem;">🎯</span>
+            <div>
+              <div class="agenda-title">Kelola Batas Anggaran</div>
+              <div class="agenda-desc">Atur peringatan batas belanja bulanan</div>
+            </div>
+          </div>
+          <span>→</span>
+        </a>
+
+        <a href="/pengaturan" class="agenda-item" style="text-decoration: none;">
+          <div class="agenda-left">
+            <span style="font-size: 1.3rem;">🔔</span>
+            <div>
+              <div class="agenda-title">Pengingat Browser</div>
+              <div class="agenda-desc">Notifikasi otomatis sebelum jadwal mulai</div>
+            </div>
+          </div>
+          <span>→</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Kotak Info / Tips Keuangan & Jadwal -->
+    <div class="card" style="background-color: var(--primary-light); border-color: rgba(37, 99, 235, 0.2);">
+      <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
+        <span style="font-size: 1.5rem;">💡</span>
+        <div>
+          <div style="font-weight: 700; color: var(--primary); font-size: 0.95rem; margin-bottom: 0.2rem;">
+            Tips Efektivitas Harian
+          </div>
+          <p style="font-size: 0.85rem; color: var(--text-main); margin: 0;">
+            Catat pengeluaran sesegera mungkin setelah bertransaksi dan tandai kegiatan yang telah selesai dengan mencentang kotak centang untuk menjaga produktivitas harianmu!
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

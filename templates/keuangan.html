@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}Keuangan - Jadwal & Keuangan{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Catatan & Analisis Keuangan</h1>
+    <div class="page-subtitle">Pantau pengeluaran harian, analisis grafik kategori, dan kelola sisa anggaran</div>
+  </div>
+  <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+    <div style="display: flex; align-items: center; gap: 0.4rem;">
+      <label for="keuangan-month-selector" style="font-size: 0.85rem; font-weight: 600;">Bulan:</label>
+      <input type="month" id="keuangan-month-selector" class="form-control" style="width: auto; padding: 0.4rem 0.6rem;">
+    </div>
+    <button class="btn btn-primary" onclick="openAddExpenseModal()">
+      <span>+</span> Catat Pengeluaran
+    </button>
+  </div>
+</div>
+
+<!-- Kartu Ringkasan Pengeluaran -->
+<div class="grid-3" style="margin-bottom: 1.5rem;">
+  <div class="stat-card">
+    <div class="stat-icon blue">📅</div>
+    <div class="stat-info">
+      <div class="stat-label">Hari Ini</div>
+      <div class="stat-value" id="sum-today">Rp 0</div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-icon green">📆</div>
+    <div class="stat-info">
+      <div class="stat-label">Minggu Ini</div>
+      <div class="stat-value" id="sum-week">Rp 0</div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-icon amber">🗓️</div>
+    <div class="stat-info">
+      <div class="stat-label">Bulan Ini</div>
+      <div class="stat-value" id="sum-month">Rp 0</div>
+    </div>
+  </div>
+</div>
+
+<!-- Grafik Analisis Visual (Chart.js) -->
+<div class="grid-2" style="margin-bottom: 1.5rem;">
+  <!-- Pie Chart Kategori -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">
+        <span>🍩</span> Pengeluaran per Kategori
+      </h2>
+    </div>
+    <div style="position: relative; height: 260px;">
+      <canvas id="chart-pie-category"></canvas>
+    </div>
+  </div>
+
+  <!-- Tren Harian Bar Chart -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">
+        <span>📊</span> Tren Pengeluaran Harian
+      </h2>
+    </div>
+    <div style="position: relative; height: 260px;">
+      <canvas id="chart-daily-trend"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Tabel Transaksi & Status Anggaran -->
+<div class="grid-dashboard-main">
+  <!-- Sisi Kiri: Filter & Tabel Transaksi -->
+  <div class="card">
+    <div class="card-header" style="flex-wrap: wrap; gap: 0.5rem;">
+      <h2 class="card-title">
+        <span>📑</span> Riwayat Transaksi Pengeluaran
+      </h2>
+      <div style="display: flex; gap: 0.5rem;">
+        <button class="btn btn-outline btn-sm" id="btn-export-csv" title="Unduh data dalam format CSV untuk Excel">
+          📥 Ekspor CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- Panel Filter & Pencarian -->
+    <div style="background-color: var(--bg-secondary); border: 1px solid var(--card-border); border-radius: var(--radius-sm); padding: 0.85rem; margin-bottom: 1rem;">
+      <div class="grid-2" style="gap: 0.65rem; margin-bottom: 0.65rem;">
+        <div>
+          <label class="form-label" style="font-size: 0.78rem;">Dari Tanggal:</label>
+          <input type="date" id="filter-start-date" class="form-control" style="padding: 0.35rem 0.6rem;">
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 0.78rem;">Sampai Tanggal:</label>
+          <input type="date" id="filter-end-date" class="form-control" style="padding: 0.35rem 0.6rem;">
+        </div>
+      </div>
+      <div class="grid-2" style="gap: 0.65rem;">
+        <div>
+          <label class="form-label" style="font-size: 0.78rem;">Kategori:</label>
+          <select id="filter-category" class="form-control" style="padding: 0.35rem 0.6rem;">
+            <option value="">Semua Kategori</option>
+            {% if categories %}
+              {% for cat in categories %}
+                <option value="{{ cat.id }}">{{ cat.nama }}</option>
+              {% endfor %}
+            {% endif %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 0.78rem;">Cari Catatan:</label>
+          <input type="text" id="filter-search" class="form-control" placeholder="Kata kunci..." style="padding: 0.35rem 0.6rem;">
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.75rem;">
+        <button class="btn btn-outline btn-sm" id="btn-reset-filter">Reset Filter</button>
+        <button class="btn btn-primary btn-sm" id="btn-apply-filter">Terapkan Filter</button>
+      </div>
+    </div>
+
+    <!-- Ringkasan Filter Count & Total -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; font-size: 0.85rem; color: var(--text-muted);">
+      <span id="expense-filter-count">0 transaksi</span>
+      <span id="expense-filter-total" style="font-weight: 700; color: var(--primary);">Total: Rp 0</span>
+    </div>
+
+    <!-- Tabel Daftar Pengeluaran -->
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Tanggal</th>
+            <th>Kategori</th>
+            <th>Nominal</th>
+            <th>Catatan</th>
+            <th style="text-align: right;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="expense-table-body">
+          <tr>
+            <td colspan="5" style="text-align: center; padding: 1.5rem; color: var(--text-muted);">
+              Memuat data pengeluaran...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Sisi Kanan: Status Anggaran Bulan Terpilih -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">
+        <span>🎯</span> Pemantauan Anggaran
+      </h2>
+      <a href="/pengaturan" class="btn btn-outline btn-sm">Atur Anggaran</a>
+    </div>
+    <div id="budget-cards-container">
+      <div style="text-align: center; padding: 1.5rem; color: var(--text-muted);">
+        Memuat status anggaran...
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/keuangan.js') }}"></script>
+{% endblock %}

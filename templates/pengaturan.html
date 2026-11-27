@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}Pengaturan - Jadwal & Keuangan{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Pengaturan Aplikasi</h1>
+    <div class="page-subtitle">Kelola kategori pengeluaran, tetapkan target batas anggaran, dan konfigurasi notifikasi pengingat</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <!-- SEKSI 1: KELOLA KATEGORI PENGELUARAN -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">
+        <span>🏷️</span> Kategori Pengeluaran
+      </h2>
+      <button class="btn btn-primary btn-sm" onclick="openAddCategoryModal()">
+        <span>+</span> Tambah Kategori
+      </button>
+    </div>
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+      Sesuaikan nama dan warna kategori sesuai kebutuhan gaya hidup Anda.
+    </p>
+    <div id="category-list-container">
+      <div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Memuat kategori...</div>
+    </div>
+  </div>
+
+  <!-- SEKSI 2: PENGINGAT BROWSER -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">
+        <span>🔔</span> Pengingat Browser
+      </h2>
+      <span id="notification-permission-badge" class="badge badge-warning">Memeriksa Izin...</span>
+    </div>
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+      Dapatkan notifikasi otomatis di komputer atau ponsel Anda sebelum kegiatan dimulai.
+    </p>
+
+    <div style="background-color: var(--bg-secondary); border: 1px solid var(--card-border); border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 1rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+        <div>
+          <div style="font-weight: 600; font-size: 0.92rem;">Izin Notifikasi Web</div>
+          <div style="font-size: 0.8rem; color: var(--text-muted);">Diperlukan agar browser dapat memunculkan popup</div>
+        </div>
+        <button class="btn btn-outline btn-sm" id="btn-request-permission">Minta Izin</button>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem;">
+        <input type="checkbox" id="setting-reminder-enabled" style="width: 18px; height: 18px; accent-color: var(--primary);">
+        <label for="setting-reminder-enabled" style="font-weight: 600; font-size: 0.9rem; cursor: pointer;">
+          Aktifkan Pengingat Otomatis
+        </label>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 0;">
+        <label class="form-label" for="setting-reminder-minutes">Beri notifikasi sebelumnya:</label>
+        <select id="setting-reminder-minutes" class="form-control">
+          <option value="5">5 menit sebelum jadwal</option>
+          <option value="10">10 menit sebelum jadwal</option>
+          <option value="15" selected>15 menit sebelum jadwal</option>
+          <option value="30">30 menit sebelum jadwal</option>
+          <option value="60">1 jam sebelum jadwal</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="btn-save-reminder-settings">
+      💾 Simpan Pengaturan Pengingat
+    </button>
+  </div>
+</div>
+
+<!-- SEKSI 3: KELOLA BATAS ANGGARAN BULANAN -->
+<div class="card" style="margin-top: 1.25rem;">
+  <div class="card-header" style="flex-wrap: wrap; gap: 0.5rem;">
+    <div>
+      <h2 class="card-title">
+        <span>🎯</span> Batas Anggaran Bulanan
+      </h2>
+      <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.15rem;">
+        Atur batas belanja total maupun spesifik per kategori untuk mencegah pemborosan.
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <input type="month" id="budget-month-selector" class="form-control" style="width: auto; padding: 0.35rem 0.6rem;">
+      <button class="btn btn-primary btn-sm" onclick="openAddBudgetModal()">
+        <span>+</span> Atur Anggaran
+      </button>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Anggaran</th>
+          <th>Batas Maksimal</th>
+          <th>Terpakai</th>
+          <th>Status / Progres</th>
+          <th style="text-align: right;">Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="budget-table-body">
+        <tr>
+          <td colspan="5" style="text-align: center; padding: 1.5rem; color: var(--text-muted);">
+            Memuat daftar anggaran...
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MODAL: Tambah / Edit Kategori -->
+<div class="modal-overlay" id="modal-category">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 class="modal-title" id="modal-category-title">Tambah Kategori Baru</h3>
+      <button class="modal-close" onclick="closeModal('modal-category')">✕</button>
+    </div>
+    <form id="form-category">
+      <div class="modal-body">
+        <input type="hidden" id="category-id">
+
+        <div class="form-group">
+          <label class="form-label" for="category-nama">Nama Kategori *</label>
+          <input type="text" class="form-control" id="category-nama" placeholder="Contoh: Belanja Online, Tabungan, Skincare" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="category-warna">Warna Label *</label>
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <input type="color" id="category-warna" value="#3b82f6" style="width: 50px; height: 38px; border: 1px solid var(--card-border); border-radius: var(--radius-sm); cursor: pointer; padding: 2px;">
+            <span style="font-size: 0.85rem; color: var(--text-muted);">Pilih warna representatif</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modal-category')">Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan Kategori</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: Tambah / Atur Anggaran -->
+<div class="modal-overlay" id="modal-budget">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 class="modal-title">Atur Batas Anggaran</h3>
+      <button class="modal-close" onclick="closeModal('modal-budget')">✕</button>
+    </div>
+    <form id="form-budget">
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="budget-form-bulan">Bulan *</label>
+          <input type="month" class="form-control" id="budget-form-bulan" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="budget-form-category">Target Anggaran *</label>
+          <select class="form-control" id="budget-form-category" required>
+            <option value="total">⭐ Total Keseluruhan Pengeluaran Bulanan</option>
+            {% if categories %}
+              <optgroup label="Berdasarkan Kategori">
+                {% for cat in categories %}
+                  <option value="{{ cat.id }}">{{ cat.nama }}</option>
+                {% endfor %}
+              </optgroup>
+            {% endif %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="budget-form-nominal">Batas Maksimal Nominal (Rp) *</label>
+          <input type="number" class="form-control" id="budget-form-nominal" min="1000" step="1000" placeholder="Contoh: 1500000" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modal-budget')">Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan Batas Anggaran</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/pengaturan.js') }}"></script>
+{% endblock %}

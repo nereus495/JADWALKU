@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Jadwal & Keuangan{% endblock %}</title>
+
+  <!-- Skrip Pencegah White-Flash (Set tema sebelum rendering halaman) -->
+  <script>
+    (function() {
+      try {
+        const savedTheme = localStorage.getItem('theme');
+        const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const activeTheme = savedTheme ? savedTheme : (systemPrefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', activeTheme);
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Stylesheet Utama -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+  <!-- Library CDN: FullCalendar 6 & Chart.js 4 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/main.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  <!-- Navigasi Bar Utama -->
+  <nav class="navbar">
+    <div class="container navbar-inner">
+      <a href="/" class="brand">
+        <span class="brand-icon">🗓️</span>
+        <span>Jadwal & Keuangan</span>
+      </a>
+
+      <button class="mobile-nav-toggle" id="mobile-nav-toggle" aria-label="Menu">☰</button>
+
+      <ul class="nav-links">
+        <li>
+          <a href="/" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+            <span>🏠 Beranda</span>
+          </a>
+        </li>
+        <li>
+          <a href="/jadwal" class="nav-link {% if active_page == 'jadwal' %}active{% endif %}">
+            <span>📅 Jadwal</span>
+          </a>
+        </li>
+        <li>
+          <a href="/keuangan" class="nav-link {% if active_page == 'keuangan' %}active{% endif %}">
+            <span>💰 Keuangan</span>
+          </a>
+        </li>
+        <li>
+          <a href="/pengaturan" class="nav-link {% if active_page == 'pengaturan' %}active{% endif %}">
+            <span>⚙️ Pengaturan</span>
+          </a>
+        </li>
+      </ul>
+
+      <div class="nav-actions">
+        <!-- Tombol Aksi Cepat Tambah -->
+        <button class="btn-quick-add" onclick="openGlobalAddEventModal()" title="Tambah Kegiatan">
+          <span>+</span> Kegiatan
+        </button>
+        <button class="btn-quick-add" style="background-color: #059669;" onclick="openGlobalAddExpenseModal()" title="Catat Pengeluaran">
+          <span>+</span> Pengeluaran
+        </button>
+
+        <!-- Toggle Mode Gelap / Terang -->
+        <button class="theme-toggle-btn" id="theme-toggle-btn" aria-label="Ubah Tema">
+          <span id="theme-icon">🌙</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Konten Utama Halaman -->
+  <main class="main-content">
+    <div class="container">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <!-- MODAL GLOBAL: Tambah / Edit Kegiatan -->
+  <div class="modal-overlay" id="modal-event">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-event-title">Tambah Kegiatan Baru</h3>
+        <button class="modal-close" onclick="closeModal('modal-event')">✕</button>
+      </div>
+      <form id="form-event">
+        <div class="modal-body">
+          <input type="hidden" id="event-id">
+          <input type="hidden" id="event-force" value="false">
+
+          <div class="form-group">
+            <label class="form-label" for="event-judul">Nama / Judul Kegiatan *</label>
+            <input type="text" class="form-control" id="event-judul" placeholder="Contoh: Rapat Proyek, Kuliah Web, Futsal" required>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="event-tanggal">Tanggal Kegiatan *</label>
+              <input type="date" class="form-control" id="event-tanggal" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="event-aturan-ulang">Pengulangan</label>
+              <select class="form-control" id="event-aturan-ulang">
+                <option value="tidak">Tidak Berulang</option>
+                <option value="harian">Setiap Hari (Harian)</option>
+                <option value="mingguan">Setiap Minggu (Mingguan)</option>
+                <option value="bulanan">Setiap Bulan (Bulanan)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="event-jam-mulai">Jam Mulai (WIB) *</label>
+              <input type="time" class="form-control" id="event-jam-mulai" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="event-jam-selesai">Jam Selesai (WIB) *</label>
+              <input type="time" class="form-control" id="event-jam-selesai" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="event-status">Status</label>
+            <select class="form-control" id="event-status">
+              <option value="belum">Belum Selesai</option>
+              <option value="selesai">Selesai</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="event-deskripsi">Deskripsi / Lokasi (Opsional)</label>
+            <textarea class="form-control" id="event-deskripsi" rows="2" placeholder="Ruang Lab 2, Google Meet, catatan persiapan..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-event')">Batal</button>
+          <button type="button" class="btn btn-danger" id="event-btn-delete" style="display: none;">Hapus</button>
+          <button type="submit" class="btn btn-primary" id="event-btn-submit">Simpan Kegiatan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL GLOBAL: Tambah / Edit Pengeluaran -->
+  <div class="modal-overlay" id="modal-expense">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-expense-title">Catat Pengeluaran Baru</h3>
+        <button class="modal-close" onclick="closeModal('modal-expense')">✕</button>
+      </div>
+      <form id="form-expense">
+        <div class="modal-body">
+          <input type="hidden" id="expense-id">
+
+          <div class="form-group">
+            <label class="form-label" for="expense-nominal">Nominal Pengeluaran (Rp) *</label>
+            <input type="number" class="form-control" id="expense-nominal" min="100" step="100" placeholder="Contoh: 25000" required>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="expense-category">Kategori *</label>
+              <select class="form-control" id="expense-category" required>
+                <option value="">-- Pilih Kategori --</option>
+                {% if categories %}
+                  {% for cat in categories %}
+                    <option value="{{ cat.id }}">{{ cat.nama }}</option>
+                  {% endfor %}
+                {% endif %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="expense-tanggal">Tanggal Transaksi *</label>
+              <input type="date" class="form-control" id="expense-tanggal" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="expense-catatan">Catatan Singkat (Opsional)</label>
+            <input type="text" class="form-control" id="expense-catatan" placeholder="Contoh: Makan siang ayam geprek, bensin motor">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-expense')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Transaksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container"></div>
+
+  <!-- JavaScript Inti -->
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
+
+  <script>
+    // Penanganan Modal Global dari tombol Navbar
+    function openGlobalAddEventModal() {
+      if (typeof openAddEventModal === 'function') {
+        openAddEventModal();
+      } else {
+        const form = document.getElementById('form-event');
+        if (form) form.reset();
+        document.getElementById('modal-event-title').textContent = 'Tambah Kegiatan Baru';
+        document.getElementById('event-id').value = '';
+        document.getElementById('event-force').value = 'false';
+        document.getElementById('event-tanggal').value = new Date().toISOString().split('T')[0];
+        document.getElementById('event-btn-delete').style.display = 'none';
+
+        const now = new Date();
+        const nextHour = new Date(now.getTime() + 60 * 60 * 1000);
+        document.getElementById('event-jam-mulai').value = `${String(now.getHours()).padStart(2, '0')}:00`;
+        document.getElementById('event-jam-selesai').value = `${String(nextHour.getHours()).padStart(2, '0')}:00`;
+
+        // Daftarkan listener submit sederhana jika belum berada di halaman jadwal
+        if (!form.dataset.globalInitialized) {
+          form.dataset.globalInitialized = 'true';
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('event-id').value;
+            const judul = document.getElementById('event-judul').value.trim();
+            const tanggal = document.getElementById('event-tanggal').value;
+            const jam_mulai = document.getElementById('event-jam-mulai').value;
+            const jam_selesai = document.getElementById('event-jam-selesai').value;
+            const deskripsi = document.getElementById('event-deskripsi').value.trim();
+            const aturan_ulang = document.getElementById('event-aturan-ulang').value;
+            const status = document.getElementById('event-status').value;
+            const force = document.getElementById('event-force').value === 'true';
+
+            if (jam_selesai < jam_mulai) {
+              showToast('Jam selesai tidak boleh lebih awal dari jam mulai', 'danger');
+              return;
+            }
+
+            const payload = { judul, tanggal, jam_mulai, jam_selesai, deskripsi, aturan_ulang, status, force };
+            const res = await fetch('/api/events', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.status === 409 && data.warning) {
+              if (confirm(data.message)) {
+                payload.force = true;
+                const r2 = await fetch('/api/events', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload)
+                });
+                const d2 = await r2.json();
+                if (r2.ok) {
+                  showToast(d2.message, 'success');
+                  closeModal('modal-event');
+                  if (typeof loadDashboardData === 'function') loadDashboardData();
+                }
+              }
+              return;
+            }
+            if (res.ok) {
+              showToast(data.message, 'success');
+              closeModal('modal-event');
+              if (typeof loadDashboardData === 'function') loadDashboardData();
+            } else {
+              showToast(data.error || 'Gagal menyimpan', 'danger');
+            }
+          });
+        }
+
+        openModal('modal-event');
+      }
+    }
+
+    function openGlobalAddExpenseModal() {
+      if (typeof openAddExpenseModal === 'function') {
+        openAddExpenseModal();
+      } else {
+        const form = document.getElementById('form-expense');
+        if (form) form.reset();
+        document.getElementById('modal-expense-title').textContent = 'Catat Pengeluaran Baru';
+        document.getElementById('expense-id').value = '';
+        document.getElementById('expense-tanggal').value = new Date().toISOString().split('T')[0];
+
+        if (!form.dataset.globalInitialized) {
+          form.dataset.globalInitialized = 'true';
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nominal = document.getElementById('expense-nominal').value;
+            const category_id = document.getElementById('expense-category').value;
+            const tanggal = document.getElementById('expense-tanggal').value;
+            const catatan = document.getElementById('expense-catatan').value.trim();
+
+            if (!nominal || parseFloat(nominal) <= 0) {
+              showToast('Nominal harus lebih dari 0', 'danger');
+              return;
+            }
+            if (!category_id) {
+              showToast('Pilih kategori', 'danger');
+              return;
+            }
+
+            const res = await fetch('/api/expenses', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ nominal: parseFloat(nominal), category_id: parseInt(category_id), tanggal, catatan })
+            });
+            const data = await res.json();
+            if (res.ok) {
+              showToast(data.message, 'success');
+              closeModal('modal-expense');
+              if (typeof loadDashboardData === 'function') loadDashboardData();
+            } else {
+              showToast(data.error || 'Gagal menyimpan', 'danger');
+            }
+          });
+        }
+
+        openModal('modal-expense');
+      }
+    }
+  </script>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>
