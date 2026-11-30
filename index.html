@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jadwal & Keuangan Pribadi</title>
+
+  <!-- Anti White-Flash Theme Loader -->
+  <script>
+    (function() {
+      try {
+        const savedTheme = localStorage.getItem('theme');
+        const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const activeTheme = savedTheme ? savedTheme : (systemPrefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', activeTheme);
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="static/css/style.css">
+
+  <!-- FullCalendar 6 & Chart.js 4 via CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/main.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="container navbar-inner">
+      <a href="#" class="brand" onclick="navigateTo('dashboard'); return false;">
+        <span class="brand-icon">🗓️</span>
+        <span>Jadwal & Keuangan</span>
+      </a>
+
+      <button class="mobile-nav-toggle" id="mobile-nav-toggle" aria-label="Menu">☰</button>
+
+      <ul class="nav-links">
+        <li>
+          <a href="#" class="nav-link active" data-page="dashboard" onclick="navigateTo('dashboard'); return false;">
+            <span>🏠 Beranda</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="nav-link" data-page="jadwal" onclick="navigateTo('jadwal'); return false;">
+            <span>📅 Jadwal</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="nav-link" data-page="keuangan" onclick="navigateTo('keuangan'); return false;">
+            <span>💰 Keuangan</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="nav-link" data-page="pengaturan" onclick="navigateTo('pengaturan'); return false;">
+            <span>⚙️ Pengaturan</span>
+          </a>
+        </li>
+      </ul>
+
+      <div class="nav-actions">
+        <button class="btn-quick-add" onclick="openAddEventModal()" title="Tambah Kegiatan">
+          <span>+</span> Kegiatan
+        </button>
+        <button class="btn-quick-add" style="background-color: #059669;" onclick="openAddExpenseModal()" title="Catat Pengeluaran">
+          <span>+</span> Pengeluaran
+        </button>
+        <button class="theme-toggle-btn" id="theme-toggle-btn" aria-label="Ubah Tema">
+          <span id="theme-icon">🌙</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content Area -->
+  <main class="main-content">
+    <div class="container">
+
+      <!-- ================= HALAMAN: BERANDA / DASHBOARD ================= -->
+      <section id="page-dashboard" class="page-section">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Selamat Datang 👋</h1>
+            <div class="page-subtitle" id="dashboard-date-today">Memuat tanggal...</div>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button class="btn btn-primary" onclick="openAddEventModal()">+ Tambah Kegiatan</button>
+            <button class="btn" style="background-color: #059669; color: #fff;" onclick="openAddExpenseModal()">+ Catat Pengeluaran</button>
+          </div>
+        </div>
+
+        <!-- Stat Cards -->
+        <div class="grid-3" style="margin-bottom: 1.5rem;">
+          <div class="stat-card">
+            <div class="stat-icon blue">💳</div>
+            <div class="stat-info">
+              <div class="stat-label">Pengeluaran Hari Ini</div>
+              <div class="stat-value" id="stat-expense-today">Rp 0</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon amber">📈</div>
+            <div class="stat-info">
+              <div class="stat-label">Pengeluaran Bulan Ini</div>
+              <div class="stat-value" id="stat-expense-month">Rp 0</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon green">🎯</div>
+            <div class="stat-info">
+              <div class="stat-label">Sisa Anggaran Bulanan</div>
+              <div class="stat-value" id="stat-remaining-budget">Rp 0</div>
+              <div class="progress-container" style="margin-top: 0.4rem;">
+                <div class="progress-bar normal" id="budget-progress-bar" style="width: 0%;"></div>
+              </div>
+              <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.2rem;" id="budget-progress-text">
+                Menghitung anggaran...
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dashboard Main Grid -->
+        <div class="grid-dashboard-main">
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title"><span>⏰</span> Kegiatan Hari Ini</h2>
+                <button class="btn btn-outline btn-sm" onclick="navigateTo('jadwal')">Buka Kalender →</button>
+              </div>
+              <div id="dashboard-today-events" class="agenda-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title"><span>📅</span> 3 Kegiatan Terdekat Mendatang</h2>
+                <span class="badge badge-primary">Mendatang</span>
+              </div>
+              <div id="dashboard-upcoming-events" class="agenda-list"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title"><span>⚡</span> Pintasan Cepat</h2>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                <div class="agenda-item" style="cursor: pointer;" onclick="navigateTo('jadwal')">
+                  <div class="agenda-left">
+                    <span style="font-size: 1.3rem;">📆</span>
+                    <div>
+                      <div class="agenda-title">Lihat Kalender Bulanan</div>
+                      <div class="agenda-desc">Cek jadwal lengkap dengan FullCalendar</div>
+                    </div>
+                  </div>
+                  <span>→</span>
+                </div>
+
+                <div class="agenda-item" style="cursor: pointer;" onclick="navigateTo('keuangan')">
+                  <div class="agenda-left">
+                    <span style="font-size: 1.3rem;">📊</span>
+                    <div>
+                      <div class="agenda-title">Grafik & Catatan Pengeluaran</div>
+                      <div class="agenda-desc">Analisis diagram donat & tren harian</div>
+                    </div>
+                  </div>
+                  <span>→</span>
+                </div>
+
+                <div class="agenda-item" style="cursor: pointer;" onclick="navigateTo('pengaturan')">
+                  <div class="agenda-left">
+                    <span style="font-size: 1.3rem;">🎯</span>
+                    <div>
+                      <div class="agenda-title">Kelola Batas Anggaran</div>
+                      <div class="agenda-desc">Atur target belanja bulanan</div>
+                    </div>
+                  </div>
+                  <span>→</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="background-color: var(--primary-light); border-color: rgba(37, 99, 235, 0.2);">
+              <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
+                <span style="font-size: 1.5rem;">💡</span>
+                <div>
+                  <div style="font-weight: 700; color: var(--primary); font-size: 0.95rem; margin-bottom: 0.2rem;">
+                    Mode Offline / Netlify Siap
+                  </div>
+                  <p style="font-size: 0.85rem; color: var(--text-main); margin: 0;">
+                    Aplikasi ini berjalan 100% di browser Anda dengan penyimpanan aman di LocalStorage komputer/HP.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= HALAMAN: JADWAL ================= -->
+      <section id="page-jadwal" class="page-section" style="display: none;">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Jadwal & Agenda Kegiatan</h1>
+            <div class="page-subtitle">Kalender bulanan interaktif dan daftar agenda harian tersusun rapi</div>
+          </div>
+          <div>
+            <button class="btn btn-primary" onclick="openAddEventModal()">+ Tambah Kegiatan</button>
+          </div>
+        </div>
+
+        <div class="grid-jadwal-main">
+          <div class="card" style="padding: 1.25rem;">
+            <div id="calendar-container"></div>
+            <div style="display: flex; gap: 1rem; align-items: center; margin-top: 1rem; font-size: 0.82rem; color: var(--text-muted); border-top: 1px solid var(--card-border); padding-top: 0.75rem;">
+              <div style="display: flex; align-items: center; gap: 0.4rem;">
+                <span style="width: 12px; height: 12px; border-radius: 3px; background-color: #2563eb; display: inline-block;"></span>
+                <span>Kegiatan Terjadwal</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.4rem;">
+                <span style="width: 12px; height: 12px; border-radius: 3px; background-color: #10b981; display: inline-block;"></span>
+                <span>Kegiatan Selesai</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.4rem;">
+                <span>🔁 Pengulangan Aktif</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header" style="flex-direction: column; align-items: stretch; gap: 0.75rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2 class="card-title"><span>📋</span> Agenda Harian</h2>
+                <button class="btn btn-outline btn-sm" onclick="openAddEventModal()">+ Tambah</button>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <label for="agenda-date-picker" style="font-size: 0.85rem; font-weight: 600; white-space: nowrap;">Tanggal:</label>
+                <input type="date" id="agenda-date-picker" class="form-control" style="padding: 0.35rem 0.6rem;">
+              </div>
+
+              <div id="agenda-title-text" style="font-size: 0.92rem; font-weight: 700; color: var(--primary);">Hari Ini</div>
+            </div>
+
+            <div id="agenda-container"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= HALAMAN: KEUANGAN ================= -->
+      <section id="page-keuangan" class="page-section" style="display: none;">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Catatan & Analisis Keuangan</h1>
+            <div class="page-subtitle">Pantau pengeluaran harian, analisis grafik kategori, dan kelola sisa anggaran</div>
+          </div>
+          <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 0.4rem;">
+              <label for="keuangan-month-selector" style="font-size: 0.85rem; font-weight: 600;">Bulan:</label>
+              <input type="month" id="keuangan-month-selector" class="form-control" style="width: auto; padding: 0.4rem 0.6rem;">
+            </div>
+            <button class="btn btn-primary" onclick="openAddExpenseModal()">+ Catat Pengeluaran</button>
+          </div>
+        </div>
+
+        <!-- Ringkasan Stat -->
+        <div class="grid-3" style="margin-bottom: 1.5rem;">
+          <div class="stat-card">
+            <div class="stat-icon blue">📅</div>
+            <div class="stat-info">
+              <div class="stat-label">Hari Ini</div>
+              <div class="stat-value" id="sum-today">Rp 0</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon green">📆</div>
+            <div class="stat-info">
+              <div class="stat-label">Minggu Ini</div>
+              <div class="stat-value" id="sum-week">Rp 0</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon amber">🗓️</div>
+            <div class="stat-info">
+              <div class="stat-label">Bulan Ini</div>
+              <div class="stat-value" id="sum-month">Rp 0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grafik Visual -->
+        <div class="grid-2" style="margin-bottom: 1.5rem;">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><span>🍩</span> Pengeluaran per Kategori</h2>
+            </div>
+            <div style="position: relative; height: 260px;">
+              <canvas id="chart-pie-category"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><span>📊</span> Tren Pengeluaran Harian</h2>
+            </div>
+            <div style="position: relative; height: 260px;">
+              <canvas id="chart-daily-trend"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Riwayat Transaksi & Anggaran -->
+        <div class="grid-dashboard-main">
+          <div class="card">
+            <div class="card-header" style="flex-wrap: wrap; gap: 0.5rem;">
+              <h2 class="card-title"><span>📑</span> Riwayat Transaksi Pengeluaran</h2>
+              <div style="display: flex; gap: 0.5rem;">
+                <button class="btn btn-outline btn-sm" id="btn-export-csv">📥 Ekspor CSV</button>
+              </div>
+            </div>
+
+            <!-- Filter -->
+            <div style="background-color: var(--bg-secondary); border: 1px solid var(--card-border); border-radius: var(--radius-sm); padding: 0.85rem; margin-bottom: 1rem;">
+              <div class="grid-2" style="gap: 0.65rem; margin-bottom: 0.65rem;">
+                <div>
+                  <label class="form-label" style="font-size: 0.78rem;">Dari Tanggal:</label>
+                  <input type="date" id="filter-start-date" class="form-control" style="padding: 0.35rem 0.6rem;">
+                </div>
+                <div>
+                  <label class="form-label" style="font-size: 0.78rem;">Sampai Tanggal:</label>
+                  <input type="date" id="filter-end-date" class="form-control" style="padding: 0.35rem 0.6rem;">
+                </div>
+              </div>
+              <div class="grid-2" style="gap: 0.65rem;">
+                <div>
+                  <label class="form-label" style="font-size: 0.78rem;">Kategori:</label>
+                  <select id="filter-category" class="form-control" style="padding: 0.35rem 0.6rem;">
+                    <option value="">Semua Kategori</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label" style="font-size: 0.78rem;">Cari Catatan:</label>
+                  <input type="text" id="filter-search" class="form-control" placeholder="Kata kunci..." style="padding: 0.35rem 0.6rem;">
+                </div>
+              </div>
+              <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.75rem;">
+                <button class="btn btn-outline btn-sm" id="btn-reset-filter">Reset Filter</button>
+                <button class="btn btn-primary btn-sm" id="btn-apply-filter">Terapkan Filter</button>
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; font-size: 0.85rem; color: var(--text-muted);">
+              <span id="expense-filter-count">0 transaksi</span>
+              <span id="expense-filter-total" style="font-weight: 700; color: var(--primary);">Total: Rp 0</span>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Kategori</th>
+                    <th>Nominal</th>
+                    <th>Catatan</th>
+                    <th style="text-align: right;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="expense-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><span>🎯</span> Pemantauan Anggaran</h2>
+              <button class="btn btn-outline btn-sm" onclick="navigateTo('pengaturan')">Atur Anggaran</button>
+            </div>
+            <div id="budget-cards-container"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= HALAMAN: PENGATURAN ================= -->
+      <section id="page-pengaturan" class="page-section" style="display: none;">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Pengaturan Aplikasi</h1>
+            <div class="page-subtitle">Kelola kategori pengeluaran, tetapkan target batas anggaran, dan konfigurasi notifikasi pengingat</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <!-- Kategori -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><span>🏷️</span> Kategori Pengeluaran</h2>
+              <button class="btn btn-primary btn-sm" onclick="openAddCategoryModal()">+ Tambah Kategori</button>
+            </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+              Sesuaikan nama dan warna kategori sesuai kebutuhan Anda.
+            </p>
+            <div id="category-list-container"></div>
+          </div>
+
+          <!-- Pengingat Browser -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><span>🔔</span> Pengingat Browser</h2>
+              <span id="notification-permission-badge" class="badge badge-warning">Memeriksa Izin...</span>
+            </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+              Dapatkan notifikasi otomatis di komputer atau ponsel sebelum kegiatan dimulai.
+            </p>
+
+            <div style="background-color: var(--bg-secondary); border: 1px solid var(--card-border); border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 1rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                <div>
+                  <div style="font-weight: 600; font-size: 0.92rem;">Izin Notifikasi Web</div>
+                  <div style="font-size: 0.8rem; color: var(--text-muted);">Diperlukan untuk memunculkan popup</div>
+                </div>
+                <button class="btn btn-outline btn-sm" id="btn-request-permission">Minta Izin</button>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem;">
+                <input type="checkbox" id="setting-reminder-enabled" style="width: 18px; height: 18px; accent-color: var(--primary);">
+                <label for="setting-reminder-enabled" style="font-weight: 600; font-size: 0.9rem; cursor: pointer;">
+                  Aktifkan Pengingat Otomatis
+                </label>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" for="setting-reminder-minutes">Beri notifikasi sebelumnya:</label>
+                <select id="setting-reminder-minutes" class="form-control">
+                  <option value="5">5 menit sebelum jadwal</option>
+                  <option value="10">10 menit sebelum jadwal</option>
+                  <option value="15" selected>15 menit sebelum jadwal</option>
+                  <option value="30">30 menit sebelum jadwal</option>
+                  <option value="60">1 jam sebelum jadwal</option>
+                </select>
+              </div>
+            </div>
+
+            <button class="btn btn-primary" id="btn-save-reminder-settings">💾 Simpan Pengaturan Pengingat</button>
+          </div>
+        </div>
+
+        <!-- Batas Anggaran Bulanan -->
+        <div class="card" style="margin-top: 1.25rem;">
+          <div class="card-header" style="flex-wrap: wrap; gap: 0.5rem;">
+            <div>
+              <h2 class="card-title"><span>🎯</span> Batas Anggaran Bulanan</h2>
+              <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.15rem;">
+                Atur batas belanja total maupun spesifik per kategori untuk mencegah pemborosan.
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <input type="month" id="budget-month-selector" class="form-control" style="width: auto; padding: 0.35rem 0.6rem;">
+              <button class="btn btn-primary btn-sm" onclick="openAddBudgetModal()">+ Atur Anggaran</button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Anggaran</th>
+                  <th>Batas Maksimal</th>
+                  <th>Terpakai</th>
+                  <th>Status / Progres</th>
+                  <th style="text-align: right;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="budget-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- MODAL: Tambah / Edit Kegiatan -->
+  <div class="modal-overlay" id="modal-event">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-event-title">Tambah Kegiatan Baru</h3>
+        <button class="modal-close" onclick="closeModal('modal-event')">✕</button>
+      </div>
+      <form id="form-event">
+        <div class="modal-body">
+          <input type="hidden" id="event-id">
+          <input type="hidden" id="event-force" value="false">
+
+          <div class="form-group">
+            <label class="form-label" for="event-judul">Nama / Judul Kegiatan *</label>
+            <input type="text" class="form-control" id="event-judul" placeholder="Contoh: Rapat Proyek, Kuliah Web, Futsal" required>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="event-tanggal">Tanggal Kegiatan *</label>
+              <input type="date" class="form-control" id="event-tanggal" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="event-aturan-ulang">Pengulangan</label>
+              <select class="form-control" id="event-aturan-ulang">
+                <option value="tidak">Tidak Berulang</option>
+                <option value="harian">Setiap Hari (Harian)</option>
+                <option value="mingguan">Setiap Minggu (Mingguan)</option>
+                <option value="bulanan">Setiap Bulan (Bulanan)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="event-jam-mulai">Jam Mulai (WIB) *</label>
+              <input type="time" class="form-control" id="event-jam-mulai" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="event-jam-selesai">Jam Selesai (WIB) *</label>
+              <input type="time" class="form-control" id="event-jam-selesai" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="event-status">Status</label>
+            <select class="form-control" id="event-status">
+              <option value="belum">Belum Selesai</option>
+              <option value="selesai">Selesai</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="event-deskripsi">Deskripsi / Lokasi (Opsional)</label>
+            <textarea class="form-control" id="event-deskripsi" rows="2" placeholder="Ruang Lab 2, Google Meet, catatan persiapan..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-event')">Batal</button>
+          <button type="button" class="btn btn-danger" id="event-btn-delete" style="display: none;">Hapus</button>
+          <button type="submit" class="btn btn-primary">Simpan Kegiatan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Tambah / Edit Pengeluaran -->
+  <div class="modal-overlay" id="modal-expense">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-expense-title">Catat Pengeluaran Baru</h3>
+        <button class="modal-close" onclick="closeModal('modal-expense')">✕</button>
+      </div>
+      <form id="form-expense">
+        <div class="modal-body">
+          <input type="hidden" id="expense-id">
+
+          <div class="form-group">
+            <label class="form-label" for="expense-nominal">Nominal Pengeluaran (Rp) *</label>
+            <input type="number" class="form-control" id="expense-nominal" min="100" step="100" placeholder="Contoh: 25000" required>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="expense-category">Kategori *</label>
+              <select class="form-control" id="expense-category" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="expense-tanggal">Tanggal Transaksi *</label>
+              <input type="date" class="form-control" id="expense-tanggal" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="expense-catatan">Catatan Singkat (Opsional)</label>
+            <input type="text" class="form-control" id="expense-catatan" placeholder="Contoh: Makan siang ayam geprek, bensin motor">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-expense')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Transaksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Kategori -->
+  <div class="modal-overlay" id="modal-category">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-category-title">Tambah Kategori Baru</h3>
+        <button class="modal-close" onclick="closeModal('modal-category')">✕</button>
+      </div>
+      <form id="form-category">
+        <div class="modal-body">
+          <input type="hidden" id="category-id">
+
+          <div class="form-group">
+            <label class="form-label" for="category-nama">Nama Kategori *</label>
+            <input type="text" class="form-control" id="category-nama" placeholder="Contoh: Belanja Online, Tabungan, Skincare" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="category-warna">Warna Label *</label>
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+              <input type="color" id="category-warna" value="#3b82f6" style="width: 50px; height: 38px; border: 1px solid var(--card-border); border-radius: var(--radius-sm); cursor: pointer; padding: 2px;">
+              <span style="font-size: 0.85rem; color: var(--text-muted);">Pilih warna representatif</span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-category')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Kategori</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Anggaran -->
+  <div class="modal-overlay" id="modal-budget">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">Atur Batas Anggaran</h3>
+        <button class="modal-close" onclick="closeModal('modal-budget')">✕</button>
+      </div>
+      <form id="form-budget">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="budget-form-bulan">Bulan *</label>
+            <input type="month" class="form-control" id="budget-form-bulan" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="budget-form-category">Target Anggaran *</label>
+            <select class="form-control" id="budget-form-category" required></select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="budget-form-nominal">Batas Maksimal Nominal (Rp) *</label>
+            <input type="number" class="form-control" id="budget-form-nominal" min="1000" step="1000" placeholder="Contoh: 1500000" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-budget')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Batas Anggaran</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-container"></div>
+
+  <!-- Client-Side Storage & Logic Scripts -->
+  <script src="static/js/theme.js"></script>
+  <script src="static/js/app_storage.js"></script>
+</body>
+</html>
